@@ -126,6 +126,7 @@ app.get('/api/stream', (req, res) => {
     // SSE Format: Must start with "data: " and end with "\n\n"
     res.write(`data: ${JSON.stringify(payload)}\n\n`);
   }, 2000);
+  
 
   // 4. Custom named event (optional example)
   const alertId = setTimeout(() => {
