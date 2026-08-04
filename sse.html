@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Server-Sent Events (SSE) Demo</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background-color: #f9f9f9; }
+    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; border: 1px solid #ddd; }
+    .status { font-weight: bold; padding: 6px 12px; border-radius: 4px; display: inline-block; margin-bottom: 10px; }
+    .connected { background: #d4edda; color: #155724; }
+    .disconnected { background: #f8d7da; color: #721c24; }
+    .log { background: #1e1e1e; color: #00ff00; height: 300px; overflow-y: auto; padding: 12px; border-radius: 6px; }
+    button { padding: 8px 16px; margin-right: 8px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Server-Sent Events (SSE) Stream</h2>
+    <div id="status" class="status disconnected">Disconnected</div>
+    <br>
+    <button onclick="startStream()">Start Stream</button>
+    <button onclick="stopStream()">Stop Stream</button>
+
+    <h3>Stream Logs:</h3>
+    <div id="log" class="log"></div>
+  </div>
+
+  <script>
+    let eventSource = null;
+
+    function startStream() {
+      if (eventSource) return; // Prevent multiple connections
+
+      // 1. Initialize EventSource pointing to our Express endpoint
+      eventSource = new EventSource('/api/stream');
+
+      const statusEl = document.getElementById('status');
+
+      // 2. Handle connection open
+      eventSource.onopen = () => {
+        statusEl.innerText = "Connected (Streaming active...)";
+        statusEl.className = "status connected";
+        log("Connection established with server.");
+      };
+
+      // 3. Handle incoming standard data messages
+      eventSource.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        log(`[${data.timestamp || 'INFO'}] ${data.message}`);
+      };
+
+      // 4. Handle custom event listener ("specialAlert")
+      eventSource.addEventListener('specialAlert', (event) => {
+        const data = JSON.parse(event.data);
+        log(`[CUSTOM EVENT] ${data.alert}`);
+      });
+
+      // 5. Handle errors / disconnection
+      eventSource.onerror = (err) => {
+        statusEl.innerText = "Disconnected / Reconnecting...";
+        statusEl.className = "status disconnected";
+        log("Connection error. Browser will attempt to reconnect automatically...");
+      };
+    }
+
+    function stopStream() {
+      if (eventSource) {
+        // Close the EventSource stream connection
+        eventSource.close();
+        eventSource = null;
+
+        const statusEl = document.getElementById('status');
+        statusEl.innerText = "Disconnected";
+        statusEl.className = "status disconnected";
+        log("Stream closed manually by client.");
+      }
+    }
+
+    function log(msg) {
+      const logEl = document.getElementById('log');
+      logEl.innerHTML += `<div>> ${msg}</div>`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Express Polling Demo</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; display: flex; gap: 20px; }
+    .col { flex: 1; border: 1px solid #ccc; padding: 15px; border-radius: 8px; }
+    .log { background: #1e1e1e; color: #00ff00; height: 250px; overflow-y: auto; padding: 10px; margin-top: 10px; font-family: monospace; border-radius: 4px; }
+    button { padding: 8px 12px; margin-bottom: 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <div class="col">
+    <h2>Short Polling</h2>
+    <button onclick="toggleShortPolling()" id="shortBtn">Start Short Polling</button>
+    <div id="shortLog" class="log"></div>
+  </div>
+
+  <div class="col">
+    <h2>Long Polling</h2>
+    <button onclick="toggleLongPolling()" id="longBtn">Start Long Polling</button>
+    <div id="longLog" class="log"></div>
+  </div>
+
+  <script>
+    let shortInterval = null;
+    let longActive = false;
+
+    // SHORT POLLING IMPLEMENTATION
+    function toggleShortPolling() {
+      const btn = document.getElementById('shortBtn');
+      if (shortInterval) {
+        clearInterval(shortInterval);
+        shortInterval = null;
+        btn.innerText = "Start Short Polling";
+      } else {
+        btn.innerText = "Stop Short Polling";
+        shortInterval = setInterval(async () => {
+          const res = await fetch('/api/short-poll');
+          const data = await res.json();
+          log('shortLog', `[${data.timestamp}] ${data.message}`);
+        }, 2000);
+      }
+    }
+
+    // LONG POLLING IMPLEMENTATION
+    function toggleLongPolling() {
+      const btn = document.getElementById('longBtn');
+      longActive = !longActive;
+      if (longActive) {
+        btn.innerText = "Stop Long Polling";
+        longPoll();
+      } else {
+        btn.innerText = "Start Long Polling";
+      }
+    }
+
+    async function longPoll() {
+      if (!longActive) return;
+      log('longLog', `[${new Date().toLocaleTimeString()}] Waiting for server event...`);
+      try {
+        // Matched endpoint path with server.js
+        const res = await fetch('/api/long-poll/orders');
+        if (res.ok) {
+          const data = await res.json();
+          log('longLog', `[${data.timestamp}] RECEIVED: ${data.message}`);
+        }
+      } catch (e) {
+        log('longLog', 'Connection error');
+      }
+      
+      // Re-open long polling connection immediately
+      if (longActive) longPoll();
+    }
+
+    async function triggerServerEvent() {
+      await fetch('/api/trigger-event', { method: 'POST' });
+    }
+
+    function log(id, msg) {
+      const el = document.getElementById(id);
+      el.innerHTML += `<div>${msg}</div>`;
+      el.scrollTop = el.scrollHeight;
+    }
+  </script>
+</body>
+</html>
